@@ -48,3 +48,12 @@ The model is prompted to output JSON only:
   "center_y": 0.47,
   "type": "rear-end"
 }
+```
+
+## Code map
+
+| Path | Purpose |
+| --- | --- |
+| [Three-stage baseline](Experiment/Qwen3.5_3stage_zeroshot/3stage_baseline/) | VLM inference and a runner for sharding, checkpointing, and combining predictions. |
+| [Optical Flow experiments](Experiment/Qwen3.5_3stage_zeroshot/opticalflow/) | Motion-based candidate generation followed by VLM refinement. |
+| [Data transformation](Data_transformation/) | Preprocessing, including cropping, augmentation, and segmentation. |

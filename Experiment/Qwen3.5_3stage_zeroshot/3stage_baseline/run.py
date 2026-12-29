@@ -9,16 +9,20 @@ import pandas as pd
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parents[1]
 MODULE_PATH = SCRIPT_DIR / "baseline_3stage.py"
+CHECKED_IN_MODULE_PATH = SCRIPT_DIR / "baselime.py"
 VIDEO_DIR = REPO_ROOT / "raw" / "accident" / "videos"
 METADATA_CSV = REPO_ROOT / "raw" / "accident" / "test_metadata.csv"
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "outputs" / "baseline_3stage_full"
 DEFAULT_CHECKPOINT_EVERY = 10
+SUBMISSION_COLUMNS = ["path", "accident_time", "center_x", "center_y", "type"]
 
 
 def load_baseline_module() -> Any:
-    spec = importlib.util.spec_from_file_location("baseline_3stage", MODULE_PATH)
+    # Keep accepting the legacy filename used by existing inference setups.
+    module_path = MODULE_PATH if MODULE_PATH.is_file() else CHECKED_IN_MODULE_PATH
+    spec = importlib.util.spec_from_file_location("baseline_3stage", module_path)
     if spec is None or spec.loader is None:
-        raise RuntimeError(f"Failed to load module from {MODULE_PATH}")
+        raise RuntimeError(f"Failed to load module from {module_path}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -44,11 +48,10 @@ def build_metadata_lookup(module: Any) -> Dict[str, Dict[str, Any]]:
 
 
 def build_submission(df: pd.DataFrame) -> pd.DataFrame:
-    submission = cast(pd.DataFrame, df.loc[:, ["path", "accident_time", "center_x", "center_y", "type"]].copy())
-    submission["accident_time"] = submission["accident_time"].astype(float).round(2)
-    submission["center_x"] = submission["center_x"].astype(float).round(3)
-    submission["center_y"] = submission["center_y"].astype(float).round(3)
-    return submission
+    submission = cast(pd.DataFrame, df.loc[:, SUBMISSION_COLUMNS].copy())
+    numeric_columns = ["accident_time", "center_x", "center_y"]
+    submission[numeric_columns] = submission[numeric_columns].astype(float)
+    return submission.round({"accident_time": 2, "center_x": 3, "center_y": 3})
 
 
 def ensure_output_dir(output_dir: Path) -> None:
@@ -176,7 +179,7 @@ def print_preflight(world_size: int) -> None:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Shard-aware full inference runner for baseline_3stage.py")
+    parser = argparse.ArgumentParser(description="Run three-stage accident inference by shard")
     parser.add_argument("--rank", type=int, default=None)
     parser.add_argument("--world-size", type=int, default=1)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
